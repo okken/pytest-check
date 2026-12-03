@@ -49,6 +49,12 @@ TEMPLATE_END
 
 ## [unreleased] - ??-???-???? 
 
+
+### Fixed
+
+- Fixed an issue where user messages are clipped if they contain the string "FAILURE"
+  - Thanks [@akzarma](https://github.com/akzarma)
+
 ### Developer Experience
 
 - Some tests ensure various parallel plugins work. 
