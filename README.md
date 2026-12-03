@@ -235,13 +235,30 @@ def test_raises_and_xfail():
         assert x == 0
 ```
 
+## Skips, xfails, and exits inside check blocks
 
-`with check` and `check.raises()` let pytest skips, expected-failure outcomes,
-session exits and unmatched process-control exceptions propagate instead of
-recording them as new soft failures. `raises()` still catches an explicitly
-expected exception, including when the expected type is `BaseException`.
-`pytest.fail()` continues to count as a soft failure. Earlier check failures
-retain their existing reporting behavior.
+`with check:` and `check.raises()` only record ordinary failures as soft failures.
+pytest's control flow passes straight through:
+
+- `pytest.skip()` skips the test and `pytest.xfail()` marks it xfailed.
+- `pytest.exit()`, `KeyboardInterrupt`, `SystemExit` and `GeneratorExit` propagate, 
+  so they stop the test or session as they normally would.
+- `pytest.fail()` and ordinary exceptions are still soft failures. The test keeps running.
+
+```python
+import sys
+import pytest
+from pytest_check import check
+
+def test_skip_inside_check():
+    with check:
+        if sys.platform == "win32":
+            pytest.skip("not supported on Windows")  # skips the test
+    ...  # not reached when skipped
+```
+
+The one exception: if you ask `check.raises()` for one of these types, 
+such as `check.raises(SystemExit)` or `check.raises(BaseException)`, it catches it like any other exception.
 
 ## Pseudo-tracebacks
 
