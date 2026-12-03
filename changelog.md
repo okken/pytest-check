@@ -47,13 +47,29 @@ TEMPLATE_END
 
 -->
 
-## [unreleased] - ??-???-???? 
+## [3.2.0] - 2-Dec-2026
 
+### Migration Notes
+
+- Inside `with check:`, `check(msg)`, and `check.raises()`, `pytest.skip()`,
+  `pytest.xfail()`, `pytest.exit()`, `KeyboardInterrupt`, `SystemExit` and
+  `GeneratorExit` now behave as they would outside a check.
+  Previously they were recorded as soft failures (unless `--check-stop-on-fail` was used).
+  A test that relied on that will now skip, xfail, or stop the session instead.
 
 ### Fixed
 
 - Fixed an issue where user messages are clipped if they contain the string "FAILURE"
   - Thanks [@akzarma](https://github.com/akzarma)
+
+- pytest outcomes and process-control exceptions are no longer swallowed as soft
+  failures inside `with check:`, `check(msg)`, and `check.raises()`:
+  - `pytest.skip()` skips the test and `pytest.xfail()` xfails it.
+  - `pytest.exit()`, `KeyboardInterrupt`, `SystemExit` and `GeneratorExit` propagate.
+  - `pytest.fail()` and ordinary exceptions are still soft failures.
+  - `check.raises(X)` still catches `X` when `X` is one of these types,
+    including `BaseException`.
+  - Thanks [@mayankdhingra02](https://github.com/mayankdhingra02)
 
 ### Developer Experience
 
@@ -61,6 +77,8 @@ TEMPLATE_END
   - Previous model checked if the plugin was importable.
   - Current model checks to see if the plugin has a registered entry point
   - Thanks [@sarthaksaini041](https://github.com/sarthaksaini041)
+
+
 
 ## [3.1.0] - 17-Nov-2026 
 
