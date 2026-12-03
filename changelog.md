@@ -47,13 +47,29 @@ TEMPLATE_END
 
 -->
 
-## [Unreleased]
+## [unreleased] - ??-???-???? 
+
 
 ### Fixed
+
+- Fixed an issue where user messages are clipped if they contain the string "FAILURE"
+  - Thanks [@akzarma](https://github.com/akzarma)
+
+### Changed
 
 - Preserve pytest skips, expected-failure outcomes, session exits and unmatched
   process-control exceptions inside check contexts, while keeping ordinary
   failures soft and honoring explicitly expected exceptions in `raises()`.
+  - Thanks [@mayankdhingra02](https://github.com/mayankdhingra02)
+
+### Developer Experience
+
+- Some tests ensure various parallel plugins work. 
+  - Previous model checked if the plugin was importable.
+  - Current model checks to see if the plugin has a registered entry point
+  - Thanks [@sarthaksaini041](https://github.com/sarthaksaini041)
+
+
 
 ## [3.1.0] - 17-Nov-2026 
 
