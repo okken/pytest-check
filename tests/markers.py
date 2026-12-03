@@ -1,23 +1,16 @@
 import importlib.metadata
-import sys
 
 import pytest
 from packaging import version
 
 
-def _has_pytest_plugin(name: str) -> bool:
-    """Whether a pytest11 entry point called ``name`` is installed.
-
-    The tests that use these markers run the plugin in a ``pytester`` run, so
-    being importable is not enough: pytest only loads plugins it finds through
-    their entry points.
+def _plugin_missing(name: str) -> bool:
     """
-    if sys.version_info >= (3, 10):
-        plugins = importlib.metadata.entry_points(group="pytest11")
-    else:
-        plugins = importlib.metadata.entry_points().get("pytest11", [])
-    return any(ep.name == name for ep in plugins)
-
+    Installed plugins will have their name listed as a pytest11 entry point
+    This function returns False for installed plugins.
+    """
+    plugins = importlib.metadata.entry_points(group="pytest11")
+    return all(ep.name != name for ep in plugins)
 
 require_pytest_7_3 = pytest.mark.skipif(
     version.parse(pytest.__version__) < version.parse("7.3.0"),
@@ -25,21 +18,21 @@ require_pytest_7_3 = pytest.mark.skipif(
 )
 
 require_pytest_reportlog = pytest.mark.skipif(
-    not _has_pytest_plugin("pytest_reportlog"),
+    _plugin_missing("pytest_reportlog"),
     reason="requires pytest-reportlog",
 )
 
 require_pytest_run_parallel = pytest.mark.skipif(
-    not _has_pytest_plugin("run-parallel"),
+    _plugin_missing("run-parallel"),
     reason="requires pytest-run-parallel",
 )
 
 require_pytest_swarm = pytest.mark.skipif(
-    not _has_pytest_plugin("pytest-swarm"),
+    _plugin_missing("pytest-swarm"),
     reason="requires pytest-swarm",
 )
 
 require_pytest_freethreaded = pytest.mark.skipif(
-    not _has_pytest_plugin("freethreaded"),
+    _plugin_missing("freethreaded"),
     reason="requires pytest-freethreaded",
 )

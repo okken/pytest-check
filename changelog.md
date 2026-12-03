@@ -47,6 +47,15 @@ TEMPLATE_END
 
 -->
 
+## [unreleased] - ??-???-???? 
+
+### Developer Experience
+
+- Some tests ensure various parallel plugins work. 
+  - Previous model checked if the plugin was importable.
+  - Current model checks to see if the plugin has a registered entry point
+  - Thanks [@sarthaksaini041](https://github.com/sarthaksaini041)
+
 ## [3.1.0] - 17-Nov-2026 
 
 ### Removed
