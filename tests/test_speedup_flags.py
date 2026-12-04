@@ -47,6 +47,36 @@ def test_max_report(pytester):
     result.stdout.no_fnmatch_line("*FAILURE: * 6 == 100")
 
 
+def test_max_report_zero(pytester):
+    pytester.makepyfile(
+        """
+        from pytest_check import check
+
+        def test_cli_failure():
+            check.equal(1, 2)
+
+        def test_cli_xfail():
+            check.equal(1, 2, xfail="known issue")
+
+        def test_programmatic_failure():
+            check.set_max_report(0)
+            check.equal(1, 2)
+
+        def test_programmatic_xfail():
+            check.set_max_report(0)
+            check.equal(1, 2, xfail="known issue")
+        """
+    )
+    for selector, args in [
+        ("cli", ["--check-max-report=0"]),
+        ("programmatic", []),
+    ]:
+        result = pytester.runpytest(*args, "-k", selector, "-rx")
+        result.assert_outcomes(failed=1, xfailed=1)
+        result.stdout.fnmatch_lines(["Failed Checks: 1", "*known issue*"])
+        assert "FAILURE:" not in str(result.stdout)
+
+
 def test_max_fail(pytester):
     pytester.copy_example("examples/test_example_multiple_failures.py")
     result = pytester.runpytest("--check-max-fail=5")

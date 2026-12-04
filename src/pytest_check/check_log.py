@@ -242,6 +242,9 @@ def log_failure(
     state = _current_state()
     state.num_failures += 1
 
+    if xfail and state.xfailed_failure is None:
+        state.xfailed_failure = xfail
+
     msg = str(msg).strip()
 
     if check_str:
@@ -266,9 +269,6 @@ def log_failure(
         else:
             msg = f"FAILURE: {msg}"
         state.failures.append(msg)
-
-        if xfail and state.xfailed_failure is None:
-            state.xfailed_failure = xfail
 
         if state.fail_function:
             state.fail_function(str(msg))
