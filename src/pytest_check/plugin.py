@@ -49,7 +49,7 @@ def pytest_runtest_makereport(
     failures = check_log.get_failures()
     check_log.clear_failures()
 
-    if failures:
+    if num_failures:
         is_xfailed_raises_matched_or_no_raises = _is_failure_matching_xfail_raises(
             item=item, failures=failures
         )
@@ -92,7 +92,11 @@ def pytest_runtest_makereport(
                     #   FAILED test_example_simple.py::test_fail - assert 1 == 2
                     #
                     # Remove only the reporting prefix from the first failure.
-                    e_str = failures[0].split("FAILURE: ", 1)[-1]
+                    e_str = (
+                        failures[0].split("FAILURE: ", 1)[-1]
+                        if failures
+                        else summary
+                    )
                     reprcrash = ReprFileLocation(item.nodeid, 0, e_str)
                     reprentry = ReprEntry(
                             lines=[],
