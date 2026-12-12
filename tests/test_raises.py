@@ -37,6 +37,12 @@ def test_raises():
         raise _TestException
 
 
+@pytest.mark.parametrize("expected", [int, (ValueError, int), (ValueError, "not a type")])
+def test_raises_rejects_non_exception_types(expected):
+    with pytest.raises(TypeError, match="expected_exception must contain only exception classes"):
+        raises(expected)
+
+
 def test_raises_with_assertion_error():
     with raises(AssertionError):
         assert 0

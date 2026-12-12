@@ -53,10 +53,11 @@ def raises(
     else:
         expected_exceptions = tuple(expected_exception)
 
-    assert all(
-        isinstance(exc, type) or issubclass(exc, BaseException)
+    if not all(
+        isinstance(exc, type) and issubclass(exc, BaseException)
         for exc in expected_exceptions
-    )
+    ):
+        raise TypeError("expected_exception must contain only exception classes")
 
     msg = kwargs.pop("msg", None)
     xfail = kwargs.pop("xfail", None)
