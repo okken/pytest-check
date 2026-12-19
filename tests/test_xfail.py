@@ -165,3 +165,39 @@ def test_xfail_raises_uses_exception_types(pytester):
             "*::test_worker XFAIL*",
             "*::test_helper XFAIL*",
         ])
+
+
+def test_check_raises_preserves_falsey_exception_type(pytester):
+    pytester.makepyfile("""
+        import pytest
+        from pytest_check import check
+
+        class EmptyRegistry(type):
+            def __len__(cls):
+                return 0
+
+        class LookupFailed(Exception, metaclass=EmptyRegistry):
+            pass
+
+        @pytest.mark.xfail(raises=LookupFailed)
+        def test_match():
+            with check.raises(ValueError):
+                raise LookupFailed("no result")
+
+        @pytest.mark.xfail(raises=AssertionError)
+        def test_mismatch():
+            with check.raises(ValueError):
+                raise LookupFailed("no result")
+
+        @pytest.mark.xfail(raises=AssertionError)
+        def test_missing():
+            with check.raises(ValueError):
+                pass
+    """)
+    result = pytester.runpytest("-v", "--check-max-tb=0")
+    result.assert_outcomes(failed=1, xfailed=2)
+    result.stdout.fnmatch_lines([
+        "*::test_match XFAIL*",
+        "*::test_mismatch FAILED*",
+        "*::test_missing XFAIL*",
+    ])

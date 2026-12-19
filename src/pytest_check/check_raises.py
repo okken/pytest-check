@@ -124,7 +124,7 @@ class CheckRaisesContext:
             log_failure(
                 self.msg if self.msg else exc_val,
                 xfail=self.xfail,
-                exc_type=exc_type or AssertionError,
+                exc_type=exc_type if exc_type is not None else AssertionError,
             )
             return True
 
