@@ -108,3 +108,60 @@ def test_xfail_mypy(pytester):
     result = pytester.runpytest("test_example_mypy_fail.py")
     result.assert_outcomes(xfailed=5)
     result.stdout.fnmatch_lines(["* 5 xfailed *"])
+
+def test_xfail_raises_uses_exception_types(pytester):
+    pytester.makepyfile("""
+        from threading import Thread
+        import pytest
+        from pytest_check import check
+
+        @pytest.mark.xfail(raises=ValueError)
+        def test_message():
+            with check:
+                raise TypeError("expected ValueError")
+
+        @pytest.mark.xfail(raises=AssertionError)
+        def test_other_exception():
+            with check:
+                raise TypeError("wrong type")
+
+        @pytest.mark.xfail(raises=KeyError)
+        def test_hard_exception():
+            check.equal(1, 2)
+            raise KeyError("missing")
+
+        class Unhashable(type):
+            __hash__ = None
+
+        class CustomError(ValueError, metaclass=Unhashable):
+            pass
+
+        @pytest.mark.xfail(raises=(ValueError, KeyError))
+        def test_subclass():
+            with check("bad data"):
+                raise CustomError("invalid input")
+
+        @pytest.mark.xfail(raises=ValueError)
+        def test_worker():
+            def worker():
+                with check:
+                    raise ValueError("invalid input")
+            thread = Thread(target=worker)
+            thread.start()
+            thread.join()
+
+        @pytest.mark.xfail(raises=AssertionError)
+        def test_helper():
+            check.equal(1, 2)
+    """)
+    for args in ((), ("--check-max-tb=0",)):
+        result = pytester.runpytest("-v", *args)
+        result.assert_outcomes(failed=2, xfailed=4)
+        result.stdout.fnmatch_lines([
+            "*::test_message FAILED*",
+            "*::test_other_exception FAILED*",
+            "*::test_hard_exception XFAIL*",
+            "*::test_subclass XFAIL*",
+            "*::test_worker XFAIL*",
+            "*::test_helper XFAIL*",
+        ])
