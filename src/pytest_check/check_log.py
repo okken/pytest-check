@@ -46,6 +46,8 @@ class _CheckState:
 
     def __init__(self) -> None:
         self.failures: list[str] = []
+        # Key by identity because a custom exception metaclass can be unhashable.
+        self.failure_types: dict[int, type[BaseException]] = {}
         self.num_failures = 0
         self.max_fail: int | None = _default_max_fail
         self.max_report: int | None = _default_max_report
@@ -77,6 +79,7 @@ class _CheckState:
     def clear(self) -> None:
         """Reset per-test data in place so copied async contexts still see it."""
         self.failures = []
+        self.failure_types.clear()
         self.num_failures = 0
         self.max_fail = _default_max_fail
         self.max_report = _default_max_report
@@ -95,6 +98,12 @@ class _CheckState:
         for child in self._snapshot_children():
             failures.extend(child.all_failures())
         return failures
+
+    def all_failure_types(self) -> list[type[BaseException]]:
+        types = list(self.failure_types.values())
+        for child in self._snapshot_children():
+            types.extend(child.all_failure_types())
+        return types
 
     def all_num_failures(self) -> int:
         total = self.num_failures
@@ -228,6 +237,10 @@ def get_failures() -> list[str]:
     return _current_state().all_failures()
 
 
+def get_failure_types() -> list[type[BaseException]]:
+    return _current_state().all_failure_types()
+
+
 def get_num_failures() -> int:
     return _current_state().all_num_failures()
 
@@ -237,9 +250,11 @@ def log_failure(
     check_str: str = "",
     tb: Iterable[str] | None = None,
     xfail: str | None = None,
+    exc_type: type[BaseException] = AssertionError,
 ) -> None:
     __tracebackhide__ = True
     state = _current_state()
+    state.failure_types[id(exc_type)] = exc_type
     state.num_failures += 1
 
     msg = str(msg).strip()

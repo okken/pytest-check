@@ -81,7 +81,7 @@ def check_func(func: Callable[_P, _T]) -> Callable[_P, bool]:
             func(*args, **kwargs)
             return True
         except AssertionError as e:
-            log_failure(e)
+            log_failure(e, exc_type=type(e))
             return False
 
     return wrapper

@@ -121,7 +121,11 @@ class CheckRaisesContext:
             # case fall through.  If *not* `_stop_on_fail`, then we want to
             # log the error as a failed check but then continue execution
             # without raising an error, hence `return True`.
-            log_failure(self.msg if self.msg else exc_val, xfail=self.xfail)
+            log_failure(
+                self.msg if self.msg else exc_val,
+                xfail=self.xfail,
+                exc_type=exc_type if exc_type is not None else AssertionError,
+            )
             return True
 
         # Stop on fail, so return False
