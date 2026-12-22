@@ -184,10 +184,6 @@ def _match_exception(exc_name: str, failures: list[str]) -> bool:
 
 
 def pytest_configure(config: Config) -> None:
-    # IsolatedAsyncioTestCase snapshots the current context when its test case
-    # is created during collection. Seed the state before that snapshot.
-    check_log.clear_failures()
-
     # Add some red to the failure output, if stdout can accommodate it.
     isatty = sys.stdout.isatty()
     color = getattr(config.option, "color", None)
@@ -214,6 +210,10 @@ def pytest_configure(config: Config) -> None:
     check_log._default_max_report = config.getoption("--check-max-report")
     check_log._default_max_tb = config.getoption("--check-max-tb")
     check_log._default_max_tb_line = config.getoption("--check-max-tb-line")
+
+    # Apply the configured limits before the first fixture runs. Seed the
+    # state before IsolatedAsyncioTestCase copies the context at collection.
+    check_log.clear_failures()
 
 
 # Allow for tests to grab "check" via fixture:
