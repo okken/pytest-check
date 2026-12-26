@@ -28,3 +28,25 @@ def test_long_locals_follow_verbosity(pytester, verbosity, check_style):
     else:
         assert "99" not in output
         assert "..." in output
+
+
+def test_verbose_locals_with_broken_repr(pytester):
+    pytester.makepyfile("""
+        from pytest_check import check
+
+        class Broken:
+            def __repr__(self):
+                raise RuntimeError("cannot display")
+
+        def test_checks():
+            broken = Broken()
+            check.equal(1, 2)
+            check.equal(3, 4)
+    """)
+    result = pytester.runpytest("--showlocals", "-vv")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines([
+        "*FAILURE: check 1 == 2*",
+        "*broken *= *RuntimeError*cannot display*",
+        "*FAILURE: check 3 == 4*",
+    ])

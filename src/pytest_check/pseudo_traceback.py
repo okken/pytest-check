@@ -165,6 +165,16 @@ def _build_single_line_trace_str(tb: Iterable[str] | None, color: bool) -> str:
     return ""
 
 
+def _format_local(value: object) -> str:
+    if _truncate_locals:
+        return saferepr(value)
+    try:
+        return pformat(value, sort_dicts=False, compact=True)
+    except Exception:
+        # A broken __repr__ should not interrupt the remaining checks.
+        return saferepr(value)
+
+
 def _build_pseudo_trace_str(
     showlocals: bool, tb: Iterable[str] | None, color: bool
 ) -> str:
@@ -197,15 +207,7 @@ def _build_pseudo_trace_str(
         if showlocals:
             for name, val in reversed(locals.items()):
                 if not name.startswith("@py"):
-                    pseudo_trace.append(
-                        "%-10s = %s"
-                        % (
-                            name,
-                            saferepr(val)
-                            if _truncate_locals
-                            else pformat(val, sort_dicts=False, compact=True),
-                        )
-                    )
+                    pseudo_trace.append("%-10s = %s" % (name, _format_local(val)))
 
         if color:
             file = f"{COLOR_RED}{file}{COLOR_RESET}"
