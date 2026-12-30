@@ -201,7 +201,7 @@ def test_raises():
 def test_raises_exception_value():
     with check.raises(ValueError) as e:
         raise ValueError("This is a ValueError")
-    check.equal(str(e.value) == "This is a ValueError")
+    check.equal(str(e.value), "This is a ValueError")
 ```
 
 If the exception isn't correct, as in it isn't the exception type raised, the error message reported for the test failure will describe the actual exception.
