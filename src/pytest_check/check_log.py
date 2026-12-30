@@ -1,7 +1,7 @@
 from __future__ import annotations
 import threading
 from collections.abc import Iterable
-from typing import Callable
+from typing import Callable, NoReturn
 
 import pytest
 
@@ -11,6 +11,7 @@ should_use_color: bool = False
 COLOR_RED = "\x1b[31m"
 COLOR_RESET = "\x1b[0m"
 _stop_on_fail = False
+_STOP_MARK = "_pytest_check_stop"
 
 # Session-wide config, set once in pytest_configure() before any test runs.
 # Safe to keep as plain globals - never mutated per-test.
@@ -29,6 +30,32 @@ def _is_control_flow_exception(exc_type: type[BaseException]) -> bool:
     return issubclass(exc_type, (pytest.xfail.Exception, pytest.exit.Exception)) or not issubclass(
         exc_type, (Exception, pytest.fail.Exception)
     )
+
+
+def _stop_test(msg: str) -> NoReturn:
+    """Raise the AssertionError that ends a test early.
+
+    It's marked, rather than being a subclass, so it still shows up as a plain
+    AssertionError in pytest's output.
+    """
+    __tracebackhide__ = True
+    stop = AssertionError(msg)
+    setattr(stop, _STOP_MARK, True)
+    raise stop
+
+
+def _is_stop_signal(exc: BaseException | None) -> bool:
+    """True if exc came from _stop_test().
+
+    The failed check behind it is already recorded, so code that catches
+    exceptions has to let it through without recording it again.
+    """
+    return getattr(exc, _STOP_MARK, False) is True
+
+
+def _describe_exception(exc: BaseException | None) -> str:
+    """The exception's message, or its type if it has no message."""
+    return str(exc).strip() or type(exc).__name__
 
 
 class _CheckState:
@@ -308,11 +335,10 @@ def log_failure(
             state.fail_function(str(msg))
 
     if state.max_fail and (state.num_failures >= state.max_fail):
-        assert_msg = f"pytest-check max fail of {state.num_failures} reached"
-        assert state.num_failures < state.max_fail, assert_msg
+        _stop_test(f"pytest-check max fail of {state.max_fail} reached")
 
     if _stop_on_fail:
-        assert False, "Stopping on first failure"
+        _stop_test("Stopping on first failure")
 
 
 def get_xfailed_failure() -> str | None:

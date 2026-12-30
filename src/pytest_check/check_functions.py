@@ -20,7 +20,7 @@ else:
 
 import pytest
 import math
-from .check_log import log_failure
+from .check_log import _describe_exception, _is_stop_signal, log_failure
 
 __all__ = [
     "assert_equal",
@@ -81,7 +81,9 @@ def check_func(func: Callable[_P, _T]) -> Callable[_P, bool]:
             func(*args, **kwargs)
             return True
         except AssertionError as e:
-            log_failure(e, exc_type=type(e))
+            if _is_stop_signal(e):
+                raise
+            log_failure(_describe_exception(e), exc_type=type(e))
             return False
 
     return wrapper

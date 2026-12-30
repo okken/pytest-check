@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import Iterable, Any
 from types import TracebackType
 
-from .check_log import _is_control_flow_exception, log_failure
+from .check_log import _is_control_flow_exception, _is_stop_signal, log_failure
 
 _stop_on_fail = False
 
@@ -101,6 +101,11 @@ class CheckRaisesContext:
     ) -> bool:
         __tracebackhide__ = True
 
+        if _is_stop_signal(exc_val):
+            # A check inside the context ended the test. That isn't the code
+            # under test raising, even if AssertionError is expected.
+            return False
+
         self.value = exc_val
         if exc_type is not None and issubclass(exc_type, self.expected_excs):
             # This is the case where an error has occured within the context,
@@ -123,7 +128,7 @@ class CheckRaisesContext:
             # log the error as a failed check but then continue execution
             # without raising an error, hence `return True`.
             log_failure(
-                self.msg if self.msg else exc_val,
+                self.msg if self.msg else self._describe_failure(exc_val),
                 xfail=self.xfail,
                 exc_type=exc_type if exc_type is not None else AssertionError,
             )
@@ -131,3 +136,11 @@ class CheckRaisesContext:
 
         # Stop on fail, so return False
         return False
+
+    def _describe_failure(self, exc_val: BaseException | None) -> str:
+        text = "" if exc_val is None else str(exc_val).strip()
+        if text:
+            return text
+        expected = " or ".join(exc.__name__ for exc in self.expected_excs)
+        actual = "no exception" if exc_val is None else type(exc_val).__name__
+        return f"Expected {expected}, got {actual}"
