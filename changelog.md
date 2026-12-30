@@ -47,6 +47,21 @@ TEMPLATE_END
 
 -->
 
+## [Unreleased]
+
+### Fixed
+
+- Failed checks are no longer lost, letting a test pass, when they happen:
+  - in a thread that was started in an earlier test phase or test, such as a
+    `ThreadPoolExecutor` worker from a fixture.
+    [#234](https://github.com/okken/pytest-check/issues/234)
+  - in an empty `contextvars.Context`.
+    [#239](https://github.com/okken/pytest-check/issues/239)
+
+- pytest-check no longer changes the `contextvars.Context` that new threads run in.
+  [#235](https://github.com/okken/pytest-check/issues/235)
+  - Thanks [@Ateo13](https://github.com/Ateo13) for reporting all three.
+
 ## [3.2.0] - 2-Dec-2026
 
 ### Migration Notes
