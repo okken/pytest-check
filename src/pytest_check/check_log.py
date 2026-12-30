@@ -221,7 +221,7 @@ def clear_failures() -> None:
 
 
 def any_failures() -> bool:
-    return bool(get_failures())
+    return get_num_failures() > 0
 
 
 def get_failures() -> list[str]:
