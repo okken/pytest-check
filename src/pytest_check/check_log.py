@@ -202,7 +202,7 @@ def _propagate_context_to_new_threads() -> None:
                 # Remove that reference even if its body raises.
                 restore_run()
 
-        self.run = run_in_context  # type: ignore[method-assign]  # ty: ignore[invalid-assignment]
+        self.run = run_in_context  # type: ignore[method-assign]  
         try:
             original_start(self)
         except BaseException:
