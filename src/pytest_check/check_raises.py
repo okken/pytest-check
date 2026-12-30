@@ -128,7 +128,7 @@ class CheckRaisesContext:
             # log the error as a failed check but then continue execution
             # without raising an error, hence `return True`.
             log_failure(
-                self.msg if self.msg else exc_val,
+                self.msg if self.msg else self._describe_failure(exc_val),
                 xfail=self.xfail,
                 exc_type=exc_type if exc_type is not None else AssertionError,
             )
@@ -136,3 +136,11 @@ class CheckRaisesContext:
 
         # Stop on fail, so return False
         return False
+
+    def _describe_failure(self, exc_val: BaseException | None) -> str:
+        text = "" if exc_val is None else str(exc_val).strip()
+        if text:
+            return text
+        expected = " or ".join(exc.__name__ for exc in self.expected_excs)
+        actual = "no exception" if exc_val is None else type(exc_val).__name__
+        return f"Expected {expected}, got {actual}"

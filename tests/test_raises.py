@@ -330,7 +330,7 @@ def test_raises_with_none_exception_value(testdir):
 
     result = testdir.runpytest()
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["FAILURE: None"])
+    result.stdout.fnmatch_lines(["FAILURE: Expected AssertionError, got no exception"])
     result.stdout.no_fnmatch_line("*assert str(e.value) == 'None'*")
     result.stdout.no_fnmatch_line("*AssertionError: assert 'None'*")
 

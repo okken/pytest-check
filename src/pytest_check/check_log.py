@@ -53,6 +53,11 @@ def _is_stop_signal(exc: BaseException | None) -> bool:
     return getattr(exc, _STOP_MARK, False) is True
 
 
+def _describe_exception(exc: BaseException | None) -> str:
+    """The exception's message, or its type if it has no message."""
+    return str(exc).strip() or type(exc).__name__
+
+
 class _CheckState:
     """Failure bookkeeping for a single, currently-running test, or for a
     single thread spawned from one (see _track_checks_in_new_threads).

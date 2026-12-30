@@ -6,7 +6,12 @@ from types import TracebackType
 from typing import Any, Callable, Type
 
 from . import check_log
-from .check_log import _is_control_flow_exception, _is_stop_signal, log_failure
+from .check_log import (
+    _describe_exception,
+    _is_control_flow_exception,
+    _is_stop_signal,
+    log_failure,
+)
 
 _stop_on_fail = False
 
@@ -39,10 +44,10 @@ class CheckContextManager:
                 return None
             else:
                 fmt_tb = traceback.format_exception(exc_type, exc_val, exc_tb)
+                failure = _describe_exception(exc_val)
                 if self.msg is not None:
-                    log_failure(f"{exc_val}, {self.msg}", tb=fmt_tb, exc_type=exc_type)
-                else:
-                    log_failure(exc_val, tb=fmt_tb, exc_type=exc_type)
+                    failure = f"{failure}, {self.msg}"
+                log_failure(failure, tb=fmt_tb, exc_type=exc_type)
                 self.msg = None
                 return True
         self.msg = None
