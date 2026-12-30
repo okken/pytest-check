@@ -47,7 +47,7 @@ TEMPLATE_END
 
 -->
 
-## [Unreleased]
+## [3.2.1] - 30-Dec-2026
 
 ### Migration Notes
 
@@ -115,6 +115,9 @@ TEMPLATE_END
 - With `-vv --showlocals`, a local variable whose `__repr__` raises no longer
   hides the original failure and stops the rest of the test.
   - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
+
+- README: corrected the example that checks an exception's value.
+  - Thanks [@Ateo13](https://github.com/Ateo13)
 
 ## [3.2.0] - 2-Dec-2026
 
