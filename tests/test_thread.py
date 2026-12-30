@@ -180,6 +180,52 @@ def test_reused_worker_failures_are_reported(pytester):
     )
 
 
+def test_max_report_across_threads(pytester):
+    # https://github.com/okken/pytest-check/issues/236
+    pytester.makepyfile(
+        """
+        from concurrent.futures import ThreadPoolExecutor
+        import pytest
+        from pytest_check import check
+
+        @pytest.fixture(scope="module")
+        def pool():
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                yield executor
+
+        def test_worker_first(pool):
+            pool.submit(check.equal, 1, 2).result()
+            check.equal(3, 4)
+
+        def test_local_limit_with_reused_worker(pool):
+            check.set_max_report(2)
+            pool.submit(check.equal, 5, 6).result()
+            pool.submit(check.equal, 7, 8).result()
+            check.equal(9, 10)
+
+        def test_parent_first(pool):
+            check.equal(11, 12)
+            pool.submit(check.equal, 13, 14).result()
+        """
+    )
+    result = pytester.runpytest_subprocess("--check-max-report=1", "--check-max-tb=0")
+    result.assert_outcomes(failed=3)
+    result.stdout.fnmatch_lines(
+        [
+            "*FAILURE: *check 1 == 2",
+            "Failed Checks: 2",
+            "*FAILURE: *check 5 == 6",
+            "*FAILURE: *check 7 == 8",
+            "Failed Checks: 3",
+            "*FAILURE: *check 11 == 12",
+            "Failed Checks: 2",
+        ]
+    )
+    result.stdout.no_fnmatch_line("*FAILURE: *check 3 == 4")
+    result.stdout.no_fnmatch_line("*FAILURE: *check 9 == 10")
+    result.stdout.no_fnmatch_line("*FAILURE: *check 13 == 14")
+
+
 def test_running_thread_is_tracked_after_its_parent_finishes():
     ready = Event()
     release = Event()
