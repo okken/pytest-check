@@ -1,5 +1,4 @@
 from __future__ import annotations
-import contextvars
 import threading
 from collections.abc import Iterable
 from typing import Callable
@@ -34,7 +33,7 @@ def _is_control_flow_exception(exc_type: type[BaseException]) -> bool:
 
 class _CheckState:
     """Failure bookkeeping for a single, currently-running test, or for a
-    single thread spawned from one (see _propagate_context_to_new_threads).
+    single thread spawned from one (see _track_checks_in_new_threads).
 
     Each state tracks its own failures only, and keeps a list of any child
     states registered by threads spawned while it was current. The
@@ -57,6 +56,12 @@ class _CheckState:
         # Track checks with xfail reasons
         self.xfailed_failure: str | None = None
         self._children: list[_CheckState] = []
+        # Set when the thread using this state ends, or never started.
+        self.finished = False
+        # Set when the thread using this state runs pytest items itself, as
+        # the workers of a thread-based parallel runner do. It reports its own
+        # failures, so its parent must not count them too.
+        self.reports_itself = False
         # Guards _children: multiple sibling threads may spawn further
         # threads of their own concurrently.
         self._children_lock = threading.Lock()
@@ -77,7 +82,13 @@ class _CheckState:
         return child
 
     def clear(self) -> None:
-        """Reset per-test data in place so copied async contexts still see it."""
+        """Reset per-test data, here and in threads that are still running.
+
+        A thread keeps its state for as long as it runs, which can be longer
+        than one test phase: a ThreadPoolExecutor created in a fixture reuses
+        its workers. Those states have to stay in the tree, or later failures
+        in them would never be reported.
+        """
         self.failures = []
         self.failure_types.clear()
         self.num_failures = 0
@@ -86,12 +97,24 @@ class _CheckState:
         self.max_tb = _default_max_tb
         self.max_tb_line = _default_max_tb_line
         self.xfailed_failure = None
+        for child in self._snapshot_children():
+            child.clear()
         with self._children_lock:
-            self._children = []
+            self._children = [c for c in self._children if c._is_needed()]
+
+    def _is_needed(self) -> bool:
+        # Even if the thread has finished, it may have failed a check since it
+        # was cleared, or have started a thread that is still running. Check
+        # finished first: neither can change once it is set.
+        return not self.reports_itself and (
+            not self.finished
+            or self.num_failures > 0
+            or bool(self._snapshot_children())
+        )
 
     def _snapshot_children(self) -> list[_CheckState]:
         with self._children_lock:
-            return list(self._children)
+            return [c for c in self._children if not c.reports_itself]
 
     def all_failures(self) -> list[str]:
         failures = list(self.failures)
@@ -124,8 +147,8 @@ class _CheckState:
 # One _CheckState tree per *currently executing test*, rooted at whichever
 # state was bound when the real pytest test item's call phase began.
 #
-# A plain threading.local() would isolate state between OS threads, which is
-# exactly what's needed when a thread-based parallel runner (pytest-swarm,
+# threading.local() isolates state between OS threads, which is exactly
+# what's needed when a thread-based parallel runner (pytest-swarm,
 # pytest-run-parallel, pytest-freethreaded, ...) executes several *different*
 # tests concurrently in separate worker threads - each worker must get its
 # own failure list.
@@ -133,7 +156,7 @@ class _CheckState:
 # But pytest-check also documents and tests a different pattern: a *single*
 # test spawning helper threads (via threading.Thread or ThreadPoolExecutor)
 # and expecting check failures raised inside them to count against that one
-# test (see tests/test_thread.py). A bare threading.local() breaks that,
+# test (see tests/test_thread.py). threading.local() alone breaks that,
 # because the helper thread would get its own empty state that the main
 # thread's test report never sees.
 #
@@ -146,50 +169,45 @@ class _CheckState:
 # logged by every thread it transitively spawned - preserving the "helper
 # thread's checks belong to the test that spawned it" behaviour that
 # pytest-check's global-state implementation used to provide for free.
-_state_var: contextvars.ContextVar[_CheckState] = contextvars.ContextVar(
-    "pytest_check_state"
-)
+#
+# This is deliberately not a ContextVar. Code under test can run checks in an
+# empty contextvars.Context, where a ContextVar would be unset and the failures
+# lost, and passing one to new threads means changing the context they run in.
+_local = threading.local()
 
 
 def _current_state() -> _CheckState:
-    try:
-        return _state_var.get()
-    except LookupError:
-        state = _CheckState()
-        _state_var.set(state)
-        return state
+    state: _CheckState | None = getattr(_local, "state", None)
+    if state is None:
+        state = _local.state = _CheckState()
+    return state
 
 
-_propagation_installed = False
+_thread_tracking_installed = False
 
 
-def _propagate_context_to_new_threads() -> None:
+def _track_checks_in_new_threads() -> None:
     """Give new threads their own _CheckState, registered as a child of
     whichever state is current in the spawning thread.
 
-    threading.Thread (and, transitively, ThreadPoolExecutor workers on their
-    first task) normally start with a fresh, empty Context, so a ContextVar
-    set in the parent thread would not be visible to code running in the
-    child thread. Patching Thread.start() to bind a freshly-created child
-    _CheckState - parented to the spawning thread's current state - into a
-    copy of the calling thread's Context gives the new thread private
-    bookkeeping while keeping its failures visible to the spawning thread's
-    all_*() queries.
+    A new thread starts with nothing in _local, so its failures would not be
+    visible to the test that started it. Patching Thread.start() to bind a
+    freshly-created child _CheckState, parented to the spawning thread's
+    current state, gives the new thread private bookkeeping while keeping its
+    failures visible to the spawning thread's all_*() queries.
 
     This is a process-wide, one-time patch applied when pytest-check is
-    loaded; it only affects contextvars propagation and has no effect on
-    unrelated thread behaviour.
+    loaded. The thread's contextvars.Context is left alone.
     """
-    global _propagation_installed
-    if _propagation_installed:
+    global _thread_tracking_installed
+    if _thread_tracking_installed:
         return
-    _propagation_installed = True
+    _thread_tracking_installed = True
 
     original_start = threading.Thread.start
 
-    def start_with_context(self: threading.Thread) -> None:
+    def start_with_state(self: threading.Thread) -> None:
         child_state = _current_state().new_child()
-        ctx = contextvars.copy_context()
         original_run = self.run
         had_run_override = "run" in self.__dict__
 
@@ -199,34 +217,35 @@ def _propagate_context_to_new_threads() -> None:
             else:
                 self.__dict__.pop("run", None)
 
-        def run_in_context() -> None:
-            def body() -> None:
-                _state_var.set(child_state)
-                original_run()
-
+        def run_with_state() -> None:
+            _local.state = child_state
             try:
-                ctx.run(body)
+                original_run()
             finally:
+                child_state.finished = True
                 # The wrapper closes over the thread's bound run method.
                 # Remove that reference even if its body raises.
                 restore_run()
 
-        self.run = run_in_context  # type: ignore[method-assign]  
+        self.run = run_with_state  # type: ignore[method-assign]  
         try:
             original_start(self)
         except BaseException:
+            child_state.finished = True
             restore_run()
             raise
 
-    threading.Thread.start = start_with_context  # type: ignore[method-assign]
+    threading.Thread.start = start_with_state  # type: ignore[method-assign]
 
 
-_propagate_context_to_new_threads()
+_track_checks_in_new_threads()
 
 
 def clear_failures() -> None:
-    # gets called at the beginning of each test function
-    _current_state().clear()
+    # gets called after each test phase, in the thread that reports it
+    state = _current_state()
+    state.reports_itself = True
+    state.clear()
 
 
 def any_failures() -> bool:

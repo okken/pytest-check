@@ -1,6 +1,6 @@
 import gc
 import threading
-from threading import Barrier, Thread, Timer
+from threading import Barrier, Event, Thread, Timer
 import weakref
 
 import pytest
@@ -85,10 +85,10 @@ def test_xfailed_state_is_aggregated_from_child_thread():
     assert parent.all_xfailed_failure() == "failure in child thread"
 
 
-def test_thread_context_propagation_is_idempotent():
+def test_thread_tracking_is_idempotent():
     # check_log installs the Thread.start() wrapper when imported. Calling the
     # installer again must not wrap Thread.start() repeatedly.
-    check_log._propagate_context_to_new_threads()
+    check_log._track_checks_in_new_threads()
 
 
 def test_concurrent_check_failures_are_tracked_per_thread():
@@ -131,3 +131,107 @@ def test_concurrent_check_failures_are_tracked_per_thread():
         assert observed_failures == {3: 3, 5: 5}
     finally:
         check_log.clear_failures()
+
+
+def test_reused_worker_failures_are_reported(pytester):
+    # https://github.com/okken/pytest-check/issues/234
+    # A worker started in one phase or test is still tracked in later ones.
+    pytester.makepyfile(
+        """
+        from concurrent.futures import ThreadPoolExecutor
+        import pytest
+        from pytest_check import check
+
+        @pytest.fixture
+        def pool():
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                executor.submit(lambda: None).result()
+                yield executor
+
+        @pytest.fixture(scope="module")
+        def module_pool():
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                yield executor
+
+        def test_started_in_setup(pool):
+            assert pool.submit(check.equal, 1, 2).result() is False
+            assert check.any_failures()
+
+        def test_module_first(module_pool):
+            module_pool.submit(check.equal, 1, 1).result()
+
+        def test_module_fails(module_pool):
+            module_pool.submit(check.equal, 3, 4).result()
+
+        def test_module_passes_after_failure(module_pool):
+            module_pool.submit(check.equal, 1, 1).result()
+            assert not check.any_failures()
+        """
+    )
+    result = pytester.runpytest_subprocess("-v")
+    result.assert_outcomes(failed=2, passed=2)
+    result.stdout.fnmatch_lines(
+        [
+            "*::test_started_in_setup FAILED*",
+            "*::test_module_first PASSED*",
+            "*::test_module_fails FAILED*",
+            "*::test_module_passes_after_failure PASSED*",
+        ]
+    )
+
+
+def test_running_thread_is_tracked_after_its_parent_finishes():
+    ready = Event()
+    release = Event()
+    inner = []
+
+    def fail_when_released():
+        ready.set()
+        release.wait()
+        check.equal(1, 2)
+
+    def outer():
+        thread = Thread(target=fail_when_released)
+        inner.append(thread)
+        thread.start()
+
+    try:
+        parent = Thread(target=outer)
+        parent.start()
+        parent.join()
+        ready.wait()
+        check_log.clear_failures()
+        release.set()
+        inner[0].join()
+        num_failures = check_log.get_num_failures()
+    finally:
+        release.set()
+        check_log.clear_failures()
+    assert num_failures == 1
+    # Finished threads are dropped, so states don't pile up over a session.
+    assert check_log._current_state()._children == []
+
+
+def test_thread_that_reports_its_own_tests_is_not_counted_by_parent():
+    # Workers of a parallel runner report their own tests. The main thread
+    # must neither count their failures nor clear them.
+    failed = Event()
+    release = Event()
+    seen_by_worker = []
+
+    def worker():
+        check_log.clear_failures()  # the plugin does this in the worker
+        check.equal(1, 2)
+        failed.set()
+        release.wait()
+        seen_by_worker.append(check_log.get_num_failures())
+
+    thread = Thread(target=worker)
+    thread.start()
+    failed.wait()
+    seen_by_parent = check_log.get_num_failures()
+    check_log.clear_failures()
+    release.set()
+    thread.join()
+    assert seen_by_parent == 0
+    assert seen_by_worker == [1]

@@ -47,6 +47,59 @@ TEMPLATE_END
 
 -->
 
+## [Unreleased]
+
+### Migration Notes
+
+- Some tests that passed by mistake will now fail, because failed checks that
+  used to be lost are reported. This affects tests that set the max report to 0,
+  or that run checks in reused threads or an empty `contextvars.Context`.
+
+- `check.raises()` now raises `TypeError` if it's given a class that isn't an
+  exception, such as `check.raises(int)`.
+
+- `xfail(raises=...)` now compares the type of each failed check's exception,
+  not the text of its message. Some tests that used to xfail will now fail, such
+  as one marked `xfail(raises=AssertionError)` where the check raised `TypeError`.
+
+### Fixed
+
+- `--check-max-report=0` and `check.set_max_report(0)` no longer let a test with
+  failed checks pass. They now only hide the details of each failure.
+  - `xfail` reasons on checks past the report limit are also no longer ignored.
+  - Thanks [@mk78](https://github.com/mk78)
+
+- `check.any_failures()` is no longer `False` after a failed check when the max
+  report is 0.
+  - Thanks [@Ceylan-T](https://github.com/Ceylan-T)
+
+- `--check-max-fail`, `--check-max-report`, `--check-max-tb` and
+  `--check-max-tb-line` now apply to the first test's fixture setup.
+  - Thanks [@anticipate218](https://github.com/anticipate218)
+
+- `xfail(raises=...)` matches exception types, including subclasses, whichever
+  check failed first and whatever the traceback settings are.
+  - Thanks [@Boulea7](https://github.com/Boulea7)
+
+- Failed checks are no longer lost, letting a test pass, when they happen:
+  - in a thread that was started in an earlier test phase or test, such as a
+    `ThreadPoolExecutor` worker from a fixture.
+    [#234](https://github.com/okken/pytest-check/issues/234)
+  - in an empty `contextvars.Context`.
+    [#239](https://github.com/okken/pytest-check/issues/239)
+
+- pytest-check no longer changes the `contextvars.Context` that new threads run in.
+  [#235](https://github.com/okken/pytest-check/issues/235)
+  - Thanks [@Ateo13](https://github.com/Ateo13) for reporting all three.
+
+- `check.raises()` rejects expected types that aren't exceptions before running
+  the code being checked.
+  - Thanks [@ImmortalWhiteIsBack](https://github.com/ImmortalWhiteIsBack)
+
+- With `-vv --showlocals`, a local variable whose `__repr__` raises no longer
+  hides the original failure and stops the rest of the test.
+  - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
+
 ## [3.2.0] - 2-Dec-2026
 
 ### Migration Notes
