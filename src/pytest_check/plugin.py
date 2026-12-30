@@ -1,6 +1,8 @@
 import sys
 import os
-from typing import Generator, TYPE_CHECKING
+from contextlib import contextmanager
+from functools import wraps
+from typing import Any, Generator, Iterator, TYPE_CHECKING
 from packaging import version
 
 import pytest
@@ -16,9 +18,33 @@ from _pytest._code.code import (
 
 if TYPE_CHECKING:  # pragma: no cover
     from pluggy import Result
+    from _pytest.fixtures import FixtureDef
 
 from . import check_log, check_raises, context_manager, pseudo_traceback
 from .context_manager import CheckContextManager
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_fixture_setup(
+    fixturedef: "FixtureDef[Any]",
+) -> "Generator[None, Result[Any], None]":
+    outcome = yield
+    if fixturedef.argname != "subtests" or fixturedef.func.__module__ not in {
+        "_pytest.subtests",
+        "pytest_subtests.plugin",
+    }:
+        return
+
+    subtests = outcome.get_result()
+    test: Any = subtests.test
+
+    @wraps(test)
+    @contextmanager
+    def test_with_check_scope(*args: Any, **kwargs: Any) -> Iterator[Any]:
+        with check_log.subtest_scope(), test(*args, **kwargs) as context:
+            yield context
+
+    subtests.test = test_with_check_scope
 
 
 @pytest.hookimpl(trylast=True)

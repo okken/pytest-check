@@ -1,6 +1,7 @@
 from __future__ import annotations
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Callable, NoReturn
 
 import pytest
@@ -208,6 +209,16 @@ def _current_state() -> _CheckState:
     if state is None:
         state = _local.state = _CheckState()
     return state
+
+
+@contextmanager
+def subtest_scope() -> Iterator[None]:
+    parent = _current_state()
+    _local.state = _CheckState()
+    try:
+        yield
+    finally:
+        _local.state = parent
 
 
 _thread_tracking_installed = False
