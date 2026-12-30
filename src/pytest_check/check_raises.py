@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import Iterable, Any
 from types import TracebackType
 
-from .check_log import _is_control_flow_exception, log_failure
+from .check_log import _is_control_flow_exception, _is_stop_signal, log_failure
 
 _stop_on_fail = False
 
@@ -100,6 +100,11 @@ class CheckRaisesContext:
         exc_tb: TracebackType | None,
     ) -> bool:
         __tracebackhide__ = True
+
+        if _is_stop_signal(exc_val):
+            # A check inside the context ended the test. That isn't the code
+            # under test raising, even if AssertionError is expected.
+            return False
 
         self.value = exc_val
         if exc_type is not None and issubclass(exc_type, self.expected_excs):
