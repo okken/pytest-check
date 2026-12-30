@@ -62,6 +62,10 @@ TEMPLATE_END
   not the text of its message. Some tests that used to xfail will now fail, such
   as one marked `xfail(raises=AssertionError)` where the check raised `TypeError`.
 
+- With `-x` or a max fail limit, a failed check inside
+  `check.raises(AssertionError)` now stops the test. Before, `check.raises()`
+  caught the stop and the test kept going.
+
 ### Fixed
 
 - `--check-max-report=0` and `check.set_max_report(0)` no longer let a test with
@@ -91,6 +95,18 @@ TEMPLATE_END
 - pytest-check no longer changes the `contextvars.Context` that new threads run in.
   [#235](https://github.com/okken/pytest-check/issues/235)
   - Thanks [@Ateo13](https://github.com/Ateo13) for reporting all three.
+
+- Reaching the max fail limit inside `with check:`, `@check.check_func` or
+  `check.raises()` no longer counts as an extra failed check.
+  [#238](https://github.com/okken/pytest-check/issues/238)
+  - Thanks [@Ateo13](https://github.com/Ateo13)
+
+- Exceptions with no message no longer leave a blank failure message.
+  [#240](https://github.com/okken/pytest-check/issues/240)
+  - `check.raises()` says what it expected and what it got, including when
+    nothing was raised.
+  - `with check:` and `@check.check_func` show the exception's type.
+  - Thanks [@Ateo13](https://github.com/Ateo13)
 
 - `check.raises()` rejects expected types that aren't exceptions before running
   the code being checked.
