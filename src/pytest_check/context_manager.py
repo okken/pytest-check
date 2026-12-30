@@ -40,9 +40,9 @@ class CheckContextManager:
             else:
                 fmt_tb = traceback.format_exception(exc_type, exc_val, exc_tb)
                 if self.msg is not None:
-                    log_failure(f"{exc_val}, {self.msg}", tb=fmt_tb)
+                    log_failure(f"{exc_val}, {self.msg}", tb=fmt_tb, exc_type=exc_type)
                 else:
-                    log_failure(exc_val, tb=fmt_tb)
+                    log_failure(exc_val, tb=fmt_tb, exc_type=exc_type)
                 self.msg = None
                 return True
         self.msg = None
