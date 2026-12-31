@@ -18,33 +18,24 @@ from _pytest._code.code import (
 
 if TYPE_CHECKING:  # pragma: no cover
     from pluggy import Result
-    from _pytest.fixtures import FixtureDef
 
 from . import check_log, check_raises, context_manager, pseudo_traceback
 from .context_manager import CheckContextManager
 
 
-@pytest.hookimpl(hookwrapper=True)
-def pytest_fixture_setup(
-    fixturedef: "FixtureDef[Any]",
-) -> "Generator[None, Result[Any], None]":
-    outcome = yield
-    if fixturedef.argname != "subtests" or fixturedef.func.__module__ not in {
-        "_pytest.subtests",
-        "pytest_subtests.plugin",
-    }:
-        return
+class _SubtestsFixture:
+    @pytest.fixture
+    def subtests(self, subtests: Any) -> Any:
+        test = subtests.test
 
-    subtests = outcome.get_result()
-    test: Any = subtests.test
+        @wraps(test)
+        @contextmanager
+        def test_with_check_scope(*args: Any, **kwargs: Any) -> Iterator[Any]:
+            with check_log.subtest_scope(), test(*args, **kwargs) as context:
+                yield context
 
-    @wraps(test)
-    @contextmanager
-    def test_with_check_scope(*args: Any, **kwargs: Any) -> Iterator[Any]:
-        with check_log.subtest_scope(), test(*args, **kwargs) as context:
-            yield context
-
-    subtests.test = test_with_check_scope
+        subtests.test = test_with_check_scope
+        return subtests
 
 
 @pytest.hookimpl(trylast=True)
@@ -193,6 +184,14 @@ def _is_failure_matching_xfail_raises(
 
 
 def pytest_configure(config: Config) -> None:
+    plugin_manager = config.pluginmanager
+    if any(
+        plugin_manager.has_plugin(name)
+        for name in ("subtests", "pytest_subtests", "pytest_subtests.plugin")
+    ):
+        # Resolve the provider's fixture only when a test asks for subtests.
+        plugin_manager.register(_SubtestsFixture(), "pytest_check.subtests")
+
     # Add some red to the failure output, if stdout can accommodate it.
     isatty = sys.stdout.isatty()
     color = getattr(config.option, "color", None)
