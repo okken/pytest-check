@@ -1,10 +1,12 @@
 from __future__ import annotations
 import functools
+from inspect import iscoroutinefunction
 import sys
 from typing import (
     Any,
     Callable,
     Container,
+    Coroutine,
     Protocol,
     SupportsFloat,
     SupportsIndex,
@@ -73,7 +75,32 @@ class _ComparableLessThanOrEqual(Protocol[_CmpT]):
     def __le__(self, other: _CmpT, /) -> bool: ...  # pragma: no cover
 
 
-def check_func(func: Callable[_P, _T]) -> Callable[_P, bool]:
+@overload
+def check_func(  # type: ignore[overload-overlap]
+    func: Callable[_P, Coroutine[Any, Any, _T]],
+) -> Callable[_P, Coroutine[Any, Any, bool]]: ...
+
+
+@overload
+def check_func(func: Callable[_P, _T]) -> Callable[_P, bool]: ...
+
+
+def check_func(func: Callable[_P, _T]) -> Callable[_P, bool | Coroutine[Any, Any, bool]]:
+    if iscoroutinefunction(func):
+        @functools.wraps(func)
+        async def async_wrapper(*args: _P.args, **kwargs: _P.kwargs) -> bool:
+            __tracebackhide__ = True
+            try:
+                await func(*args, **kwargs)
+                return True
+            except AssertionError as e:
+                if _is_stop_signal(e):
+                    raise
+                log_failure(_describe_exception(e), exc_type=type(e))
+                return False
+
+        return async_wrapper
+
     @functools.wraps(func)
     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> bool:
         __tracebackhide__ = True

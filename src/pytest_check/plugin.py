@@ -1,6 +1,8 @@
 import sys
 import os
-from typing import Generator, TYPE_CHECKING
+from contextlib import contextmanager
+from functools import wraps
+from typing import Any, Generator, TYPE_CHECKING
 from packaging import version
 
 import pytest
@@ -19,6 +21,21 @@ if TYPE_CHECKING:  # pragma: no cover
 
 from . import check_log, check_raises, context_manager, pseudo_traceback
 from .context_manager import CheckContextManager
+
+
+class _SubtestsFixture:
+    @pytest.fixture
+    def subtests(self, subtests: Any) -> Any:
+        test = subtests.test
+
+        @wraps(test)
+        @contextmanager
+        def test_with_check_scope(*args: Any, **kwargs: Any) -> Generator[Any, None, None]:
+            with check_log.subtest_scope(), test(*args, **kwargs) as context:
+                yield context
+
+        subtests.test = test_with_check_scope
+        return subtests
 
 
 @pytest.hookimpl(trylast=True)
@@ -155,6 +172,16 @@ def _is_failure_matching_xfail_raises(
     """Match any failure against any raises restriction, if present."""
     has_raises = False
     for mark in item.iter_markers(name="xfail"):
+        conditions = (
+            (mark.kwargs["condition"],)
+            if "condition" in mark.kwargs
+            else mark.args
+        )
+        # An explicitly disabled mark must not provide a matching exception.
+        # Do not re-evaluate dynamic conditions: pytest has already done so,
+        # and evaluation may have side effects.
+        if conditions and all(condition is False for condition in conditions):
+            continue
         raises = mark.kwargs.get("raises")
         if raises is None:
             continue
@@ -167,6 +194,14 @@ def _is_failure_matching_xfail_raises(
 
 
 def pytest_configure(config: Config) -> None:
+    plugin_manager = config.pluginmanager
+    if any(
+        plugin_manager.has_plugin(name)
+        for name in ("subtests", "pytest_subtests", "pytest_subtests.plugin")
+    ):
+        # Resolve the provider's fixture only when a test asks for subtests.
+        plugin_manager.register(_SubtestsFixture(), "pytest_check.subtests")
+
     # Add some red to the failure output, if stdout can accommodate it.
     isatty = sys.stdout.isatty()
     color = getattr(config.option, "color", None)

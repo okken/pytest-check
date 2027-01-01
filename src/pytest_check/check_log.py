@@ -1,6 +1,7 @@
 from __future__ import annotations
 import threading
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 from time import perf_counter_ns
 from typing import Callable, NoReturn
 
@@ -135,6 +136,9 @@ class _CheckState:
         self.xfailed_failure = None
         for child in self._snapshot_children():
             child.clear()
+        self.forget_finished_children()
+
+    def forget_finished_children(self) -> None:
         with self._children_lock:
             self._children = [c for c in self._children if c._is_needed()]
 
@@ -222,6 +226,22 @@ def _current_state() -> _CheckState:
     except AttributeError:
         state = _local.state = _CheckState()
     return state
+
+
+@contextmanager
+def subtest_scope() -> Generator[None, None, None]:
+    """Give a subtest its own failures, but the enclosing test's settings."""
+    parent = _current_state()
+    state = _local.state = parent.new_child()
+    try:
+        yield
+    finally:
+        # The subtest has been reported. If a thread it started is still
+        # running, later failures there count against the enclosing test.
+        state.reports_itself = False
+        state.finished = True
+        parent.forget_finished_children()
+        _local.state = parent
 
 
 _thread_tracking_installed = False

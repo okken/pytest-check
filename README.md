@@ -123,6 +123,8 @@ Which you use is personal preference.
 
 The `@check.check_func` decorator allows you to wrap any test helper that has an assert statement in it to be a non-blocking assert function.
 
+When you decorate an `async def` helper, await it to get `True` if it passes or `False` if it records a failed check.
+
 
 ```python
 from pytest_check import check

@@ -59,6 +59,11 @@ TEMPLATE_END
 
 ### Fixed
 
+- A failed check before a subtest no longer fails that subtest, or makes
+  `check.any_failures()` return `False` after it. Each subtest now reports only
+  its own failed checks.
+  - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
+
 - The max report limit now applies to the whole test. Before, each thread a test
   started could report that many failures too.
   - Thanks [@kami-io](https://github.com/kami-io)
