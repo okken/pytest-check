@@ -47,7 +47,25 @@ TEMPLATE_END
 
 -->
 
-## [Unreleased]
+## [3.3.0] - 31-Dec-2026
+
+### Migration Notes
+
+- Some tests that used to xfail will now fail, if the only `xfail(raises=...)`
+  that matched the failed check was turned off with `condition=False`.
+
+- A failed check before a subtest is now reported by the test itself, not by the
+  subtest that follows it. Reports will show different tests and subtests failing,
+  and code after `if not check.any_failures():` may no longer run.
+
+- `@check.check_func` on an `async def` helper now returns a coroutine, so you
+  have to `await` it. A helper that isn't awaited still doesn't run, as before.
+
+### Added
+
+- `@check.check_func` works with `async def` helpers. Awaiting the helper gives
+  `True` if it passes, or `False` if it records a failed check.
+  - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
 
 ### Changed
 
@@ -62,11 +80,25 @@ TEMPLATE_END
 - A failed check before a subtest no longer fails that subtest, or makes
   `check.any_failures()` return `False` after it. Each subtest now reports only
   its own failed checks.
-  - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
+  [#237](https://github.com/okken/pytest-check/issues/237)
+  - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe), and
+    [@Ateo13](https://github.com/Ateo13) for reporting it.
 
 - The max report limit now applies to the whole test. Before, each thread a test
   started could report that many failures too.
-  - Thanks [@kami-io](https://github.com/kami-io)
+  [#236](https://github.com/okken/pytest-check/issues/236)
+  - Thanks [@kami-io](https://github.com/kami-io), and
+    [@Ateo13](https://github.com/Ateo13) for reporting it.
+
+- `xfail` marks turned off with `condition=False` are ignored when matching
+  `raises`. Before, one could turn a failed check into an xfail.
+  - Thanks [@Ceylan-T](https://github.com/Ceylan-T)
+
+### Developer Experience
+
+- `tox -e speed` compares the speed of checks with the latest release, and fails
+  if any case is more than 20% slower. CI runs it on every pull request.
+- CI also runs `ty`, with a pinned version.
 
 ## [3.2.1] - 30-Dec-2026
 
