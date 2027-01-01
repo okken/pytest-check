@@ -63,3 +63,42 @@ def test_failure_message_is_in_junit_xml(pytester):
     pytester.runpytest("--junitxml=report.xml").assert_outcomes(failed=1)
     report = (pytester.path / "report.xml").read_text()
     assert 'message="Expected ValueError, got StopIteration' in report
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("with check: raise BrokenError()", "BrokenError"),
+        ("with check('custom'): raise BrokenError()", "BrokenError, custom"),
+        ("with check.raises(ValueError): raise BrokenError()", "Expected ValueError, got BrokenError"),
+        ("check.raises(ValueError, fail)", "Expected ValueError, got BrokenError"),
+        ("decorated()", "BrokenError"),
+    ],
+)
+def test_exception_with_broken_str_is_still_a_soft_failure(pytester, body, expected):
+    pytester.makepyfile(
+        f"""
+        from pytest_check import check
+
+        class BrokenError(AssertionError):
+            def __str__(self):
+                raise RuntimeError("exception message unavailable")
+
+        def fail():
+            raise BrokenError()
+
+        @check.check_func
+        def decorated():
+            fail()
+
+        def test_it():
+            {body}
+            print("CONTINUED")
+            check.equal(1, 2)
+        """
+    )
+    result = pytester.runpytest("--color=no", "-s")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(
+        ["*CONTINUED", f"FAILURE: {expected}", "Failed Checks: 2"]
+    )
