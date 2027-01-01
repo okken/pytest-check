@@ -201,3 +201,38 @@ def test_check_raises_preserves_falsey_exception_type(pytester):
         "*::test_mismatch FAILED*",
         "*::test_missing XFAIL*",
     ])
+
+
+def test_xfail_raises_ignores_statically_inactive_marks(pytester):
+    pytester.makepyfile("""
+        import pytest
+        from pytest_check import check
+
+        @pytest.mark.xfail
+        @pytest.mark.xfail(False, reason="inactive", raises=ValueError)
+        def test_unrestricted():
+            check.equal(1, 2)
+
+        @pytest.mark.xfail(raises=ValueError)
+        @pytest.mark.xfail(condition=False, reason="inactive", raises=AssertionError)
+        def test_mismatch():
+            check.equal(1, 2)
+
+        @pytest.mark.xfail(raises=ValueError)
+        @pytest.mark.xfail(False, False, reason="inactive", raises=AssertionError)
+        def test_multiple_false():
+            check.equal(1, 2)
+
+        @pytest.mark.xfail(raises=ValueError)
+        @pytest.mark.xfail(False, True, reason="active", raises=AssertionError)
+        def test_one_true():
+            check.equal(1, 2)
+    """)
+    result = pytester.runpytest("-v")
+    result.assert_outcomes(failed=2, xfailed=2)
+    result.stdout.fnmatch_lines([
+        "*::test_unrestricted XFAIL*",
+        "*::test_mismatch FAILED*",
+        "*::test_multiple_false FAILED*",
+        "*::test_one_true XFAIL*",
+    ])

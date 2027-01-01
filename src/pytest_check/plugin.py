@@ -172,6 +172,16 @@ def _is_failure_matching_xfail_raises(
     """Match any failure against any raises restriction, if present."""
     has_raises = False
     for mark in item.iter_markers(name="xfail"):
+        conditions = (
+            (mark.kwargs["condition"],)
+            if "condition" in mark.kwargs
+            else mark.args
+        )
+        # An explicitly disabled mark must not provide a matching exception.
+        # Do not re-evaluate dynamic conditions: pytest has already done so,
+        # and evaluation may have side effects.
+        if conditions and all(condition is False for condition in conditions):
+            continue
         raises = mark.kwargs.get("raises")
         if raises is None:
             continue
