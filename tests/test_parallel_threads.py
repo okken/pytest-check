@@ -13,7 +13,7 @@ def test_check_failures_leak_across_parallel_threads(pytester):
 
     # Without real thread-based parallelism, thread_index is always 0 and
     # the example logs no failures - it's a clean, uneventful pass.
-    result = pytester.runpytest()
+    result = pytester.runpytest("-p", "run-parallel")
     result.assert_outcomes(passed=1)
 
     # pytest-run-parallel runs the test body concurrently in 4 threads,
@@ -26,7 +26,7 @@ def test_check_failures_leak_across_parallel_threads(pytester):
     # for why). If check_log's state were shared instead of thread-local,
     # every thread would see all 6 failures instead of just its own, and
     # print a "MISMATCH" line.
-    result = pytester.runpytest("--parallel-threads=4")
+    result = pytester.runpytest("-p", "run-parallel", "--parallel-threads=4")
     result.assert_outcomes(errors=1)
     result.stdout.no_fnmatch_line("*MISMATCH*")
 

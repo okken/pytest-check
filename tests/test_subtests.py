@@ -6,6 +6,7 @@ import pytest
 )
 def test_checks_are_isolated_from_parent_and_nested_subtests(pytester, monkeypatch):
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    monkeypatch.delenv("PYTEST_PLUGINS", raising=False)
     pytester.makepyfile(
         """
         import pytest
@@ -57,6 +58,7 @@ def test_checks_are_isolated_from_parent_and_nested_subtests(pytester, monkeypat
 
 def test_custom_subtests_fixture_without_a_subtests_plugin(pytester, monkeypatch):
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    monkeypatch.delenv("PYTEST_PLUGINS", raising=False)
     pytester.makepyfile(
         """
         import pytest
