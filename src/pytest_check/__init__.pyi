@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import (
     Any,
     Callable,
+    Coroutine,
     Protocol,
     SupportsFloat,
     SupportsIndex,
@@ -12,6 +13,8 @@ from typing import (
 
 from .context_manager import CheckContextManager as _BaseCheck
 from .check_functions import (
+    _P,
+    _T,
     assert_equal,
     equal,
     not_equal,
@@ -209,7 +212,12 @@ class CheckType(_BaseCheck):
         msg: str = "",
         xfail: str | None = None,
     ) -> bool: ...
-    check_func: Callable[..., Callable[..., bool]]
+    @overload
+    def check_func(  # type: ignore[overload-overlap]
+        self, func: Callable[_P, Coroutine[Any, Any, _T]],
+    ) -> Callable[_P, Coroutine[Any, Any, bool]]: ...
+    @overload
+    def check_func(self, func: Callable[_P, _T]) -> Callable[_P, bool]: ...
     fail: Callable[..., None]
 
     # Extra helpers attached in __init__.py
