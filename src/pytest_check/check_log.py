@@ -55,9 +55,17 @@ def _is_stop_signal(exc: BaseException | None) -> bool:
     return getattr(exc, _STOP_MARK, False) is True
 
 
+def _exception_message(exc: BaseException | None) -> str:
+    """Obtain a message without letting broken exception formatting abort a check."""
+    try:
+        return str(exc).strip()
+    except Exception:
+        return ""
+
+
 def _describe_exception(exc: BaseException | None) -> str:
     """The exception's message, or its type if it has no message."""
-    return str(exc).strip() or type(exc).__name__
+    return _exception_message(exc) or type(exc).__name__
 
 
 class _CheckState:

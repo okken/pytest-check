@@ -2,7 +2,12 @@ from __future__ import annotations
 from typing import Iterable, Any
 from types import TracebackType
 
-from .check_log import _is_control_flow_exception, _is_stop_signal, log_failure
+from .check_log import (
+    _exception_message,
+    _is_control_flow_exception,
+    _is_stop_signal,
+    log_failure,
+)
 
 _stop_on_fail = False
 
@@ -138,7 +143,7 @@ class CheckRaisesContext:
         return False
 
     def _describe_failure(self, exc_val: BaseException | None) -> str:
-        text = "" if exc_val is None else str(exc_val).strip()
+        text = "" if exc_val is None else _exception_message(exc_val)
         if text:
             return text
         expected = " or ".join(exc.__name__ for exc in self.expected_excs)
