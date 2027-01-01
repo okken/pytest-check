@@ -8,6 +8,8 @@ def test_report_log_does_not_crash(pytester):
     report_log = pytester.path / "log.json"
 
     result = pytester.runpytest(
+        "-p",
+        "pytest_reportlog",
         "--report-log=log.json",
         "--check-max-tb=2",
         "--check-max-tb-line=5",

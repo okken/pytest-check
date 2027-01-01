@@ -18,7 +18,7 @@ def test_check_failures_are_isolated_across_pytest_swarm_items(pytester):
         """
     )
 
-    result = pytester.runpytest("--swarm-workers=4", "-v")
+    result = pytester.runpytest("-p", "pytest-swarm", "--swarm-workers=4", "-v")
 
     result.assert_outcomes(passed=1, failed=3)
     output = str(result.stdout)
@@ -60,7 +60,7 @@ def test_check_failures_are_isolated_across_pytest_freethreaded_workers(pytester
         """
     )
 
-    result = pytester.runpytest("-v")
+    result = pytester.runpytest("-p", "freethreaded", "-v")
 
     result.assert_outcomes(failed=1)
     # The plugin runs four worker calls and pytest then invokes the test

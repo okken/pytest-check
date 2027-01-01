@@ -22,7 +22,7 @@ def test_mixed_check_and_assert_keep_source_highlighting(pytester, color, worker
     )
     arguments = [f"--color={color}", "--code-highlight=yes"]
     if workers:
-        arguments.extend(["-n", str(workers)])
+        arguments.extend(["-p", "xdist", "-n", str(workers)])
     result = pytester.runpytest(*arguments)
     result.assert_outcomes(failed=1)
     output = result.stdout.str()
