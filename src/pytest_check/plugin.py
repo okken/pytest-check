@@ -2,7 +2,7 @@ import sys
 import os
 from contextlib import contextmanager
 from functools import wraps
-from typing import Any, Generator, Iterator, TYPE_CHECKING
+from typing import Any, Generator, TYPE_CHECKING
 from packaging import version
 
 import pytest
@@ -30,7 +30,7 @@ class _SubtestsFixture:
 
         @wraps(test)
         @contextmanager
-        def test_with_check_scope(*args: Any, **kwargs: Any) -> Iterator[Any]:
+        def test_with_check_scope(*args: Any, **kwargs: Any) -> Generator[Any, None, None]:
             with check_log.subtest_scope(), test(*args, **kwargs) as context:
                 yield context
 

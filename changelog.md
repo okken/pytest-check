@@ -57,6 +57,13 @@ TEMPLATE_END
   - `with check("message"):` no longer does a slow copy each time.
   - `check.any_failures()` is faster in tests that don't start threads.
 
+### Fixed
+
+- A failed check before a subtest no longer fails that subtest, or makes
+  `check.any_failures()` return `False` after it. Each subtest now reports only
+  its own failed checks.
+  - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
+
 ## [3.2.1] - 30-Dec-2026
 
 ### Migration Notes
