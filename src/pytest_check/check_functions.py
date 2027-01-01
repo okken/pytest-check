@@ -12,6 +12,7 @@ from typing import (
     SupportsIndex,
     TypeVar,
     Union,
+    cast,
     overload,
 )
 
@@ -86,12 +87,14 @@ def check_func(func: Callable[_P, _T]) -> Callable[_P, bool]: ...
 
 
 def check_func(func: Callable[_P, _T]) -> Callable[_P, bool | Coroutine[Any, Any, bool]]:
-    if iscoroutinefunction(func):
+    if iscoroutinefunction(func) or iscoroutinefunction(type(func).__call__):
+        async_func = cast(Callable[_P, Coroutine[Any, Any, Any]], func)
+
         @functools.wraps(func)
         async def async_wrapper(*args: _P.args, **kwargs: _P.kwargs) -> bool:
             __tracebackhide__ = True
             try:
-                await func(*args, **kwargs)
+                await async_func(*args, **kwargs)
                 return True
             except AssertionError as e:
                 if _is_stop_signal(e):
