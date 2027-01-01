@@ -57,6 +57,12 @@ TEMPLATE_END
   - `with check("message"):` no longer does a slow copy each time.
   - `check.any_failures()` is faster in tests that don't start threads.
 
+### Fixed
+
+- The max report limit now applies to the whole test. Before, each thread a test
+  started could report that many failures too.
+  - Thanks [@kami-io](https://github.com/kami-io)
+
 ## [3.2.1] - 30-Dec-2026
 
 ### Migration Notes
