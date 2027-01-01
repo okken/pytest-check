@@ -88,7 +88,7 @@ class CheckContextManager:
         check_log._current_state().max_fail = x
 
     def set_max_report(self, x: int) -> None:
-        check_log._current_state().max_report = x
+        check_log._current_state().set_max_report(x)
 
     def set_max_tb(self, x: int) -> None:
         check_log._current_state().max_tb = x

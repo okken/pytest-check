@@ -2,6 +2,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
+from time import perf_counter_ns
 from typing import Callable, NoReturn
 
 import pytest
@@ -72,7 +73,9 @@ class _CheckState:
     """
 
     def __init__(self) -> None:
-        self.failures: list[str] = []
+        # Each message has the time it failed, so a report can keep the first N
+        # across threads. A shared counter would need a lock on every failure.
+        self.failures: list[tuple[int, str]] = []
         # Key by identity because a custom exception metaclass can be unhashable.
         self.failure_types: dict[int, type[BaseException]] = {}
         self.num_failures = 0
@@ -101,13 +104,19 @@ class _CheckState:
         """
         child = _CheckState()
         child.max_fail = self.max_fail
-        child.max_report = self.max_report
         child.max_tb = self.max_tb
         child.max_tb_line = self.max_tb_line
         child.fail_function = self.fail_function
         with self._children_lock:
+            child.max_report = self.max_report
             self._children.append(child)
         return child
+
+    def set_max_report(self, limit: int) -> None:
+        # A pool can reuse workers created before this test set its limit.
+        self.max_report = limit
+        for child in self._snapshot_children():
+            child.set_max_report(limit)
 
     def clear(self) -> None:
         """Reset per-test data, here and in threads that are still running.
@@ -150,7 +159,7 @@ class _CheckState:
         with self._children_lock:
             return [c for c in self._children if not c.reports_itself]
 
-    def all_failures(self) -> list[str]:
+    def all_failures(self) -> list[tuple[int, str]]:
         failures = list(self.failures)
         for child in self._snapshot_children():
             failures.extend(child.all_failures())
@@ -306,7 +315,15 @@ def any_failures() -> bool:
 
 
 def get_failures() -> list[str]:
-    return _current_state().all_failures()
+    state = _current_state()
+    failures = state.all_failures()
+    # The per-thread cap avoids building unnecessary tracebacks. Apply the
+    # report's cap once more after including the threads that belong to it.
+    limit = state.max_report
+    if limit is not None and len(failures) > len(state.failures):
+        failures.sort(key=lambda failure: failure[0])
+        failures = failures[: max(0, limit)]
+    return [message for _, message in failures]
 
 
 def get_failure_types() -> list[type[BaseException]]:
@@ -337,7 +354,9 @@ def log_failure(
     if check_str:
         msg = f"{msg}: {check_str}"
 
-    if (state.max_report is None) or (state.num_failures <= state.max_report):
+    limit = state.max_report
+    if limit is None or state.num_failures <= limit:
+        failed_at = perf_counter_ns()
         if state.num_failures <= state.max_tb:
             pseudo_trace_str = _build_pseudo_trace_str(
                 _showlocals, tb, should_use_color
@@ -355,7 +374,7 @@ def log_failure(
             msg = f"{COLOR_RED}FAILURE: {COLOR_RESET}{msg}"
         else:
             msg = f"FAILURE: {msg}"
-        state.failures.append(msg)
+        state.failures.append((failed_at, msg))
 
         if state.fail_function:
             state.fail_function(str(msg))

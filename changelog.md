@@ -64,6 +64,10 @@ TEMPLATE_END
   its own failed checks.
   - Thanks [@naslouby-salahe](https://github.com/naslouby-salahe)
 
+- The max report limit now applies to the whole test. Before, each thread a test
+  started could report that many failures too.
+  - Thanks [@kami-io](https://github.com/kami-io)
+
 ## [3.2.1] - 30-Dec-2026
 
 ### Migration Notes
