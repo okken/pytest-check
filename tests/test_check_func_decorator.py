@@ -54,6 +54,31 @@ def test_async_check_helper_functions(pytester):
     result.stdout.fnmatch_lines(["*FAILURE: *async check mismatch*", "*Failed Checks: 1*"])
 
 
+def test_async_callable_instance(pytester):
+    pytester.makepyfile(
+        """
+        import asyncio
+        from pytest_check import check_func
+
+        class Matches:
+            def __init__(self, expected):
+                self.expected = expected
+
+            async def __call__(self, actual):
+                await asyncio.sleep(0)
+                assert actual == self.expected, "wrong value"
+
+        def test_matches():
+            matches = check_func(Matches(4))
+            assert asyncio.run(matches(4)) is True
+            assert asyncio.run(matches(3)) is False
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*FAILURE: *wrong value*", "*Failed Checks: 1*"])
+
+
 def test_async_check_helper_respects_the_check_failure_limit(pytester):
     pytester.makepyfile(
         """
