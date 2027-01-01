@@ -536,6 +536,12 @@ Contributions are very welcome. Tests can be run with [tox](https://tox.readthed
 Test coverage is now 100%. Please make sure to keep it at 100%.
 If you have an awesome pull request and need help with getting coverage back up, let me know.
 
+Checks need to stay fast, because some tests run them on every element of a large vector.
+`tox -e speed` times checks from your checkout and from the latest release, and fails if any case is more than 20% slower.
+It takes about 20 seconds, or about a minute if something looks slow and has to be timed again.
+To compare with something else, use `tox -e speed -- --against main`.
+See `python bench/bench.py --help` for more options.
+
 
 ## License
 
