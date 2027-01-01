@@ -1,5 +1,7 @@
 from typing import Callable
 
+from pytest_check.context_manager import CheckContextManager
+
 
 def test_context_manager_passes_when_assertions_pass(
     run_example_test: Callable,
@@ -77,3 +79,43 @@ def test_thread_context_messages_remain_separate(run_example_test: Callable) -> 
 def test_configured_context_keeps_bound_helpers(run_example_test: Callable) -> None:
     result = run_example_test("test_example_context_manager_messages.py", "bound_helpers")
     result.assert_outcomes(passed=1)
+
+
+def test_configured_context_keeps_attributes_and_leaves_original_alone():
+    original = CheckContextManager()
+    setattr(original, "helper", len)
+    configured = original("message")
+    assert configured is not original
+    assert configured.msg == "message"
+    assert original.msg is None
+    assert getattr(configured, "helper") is len
+    setattr(configured, "extra", 1)
+    assert not hasattr(original, "extra")
+
+
+def test_tracebacks_are_only_formatted_if_shown(pytester):
+    # Formatting a traceback is slow, and adds up with thousands of failures.
+    pytester.makepyfile(
+        """
+        import traceback
+        from pytest_check import check
+
+        def test_many(monkeypatch):
+            formatted = []
+            original = traceback.format_exception
+
+            def spy(*args, **kwargs):
+                formatted.append(args)
+                return original(*args, **kwargs)
+
+            monkeypatch.setattr(traceback, "format_exception", spy)
+            for i in range(10):
+                with check:
+                    assert i == -1
+            monkeypatch.undo()
+            print("formatted:", len(formatted))
+        """
+    )
+    result = pytester.runpytest("--check-max-tb=2", "--check-max-tb-line=5")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*Failed Checks: 10*", "formatted: 5"])

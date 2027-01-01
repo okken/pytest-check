@@ -1,7 +1,7 @@
 from __future__ import annotations
 import warnings
-import copy
 import traceback
+from collections.abc import Iterator
 from types import TracebackType
 from typing import Any, Callable, Type
 
@@ -14,6 +14,19 @@ from .check_log import (
 )
 
 _stop_on_fail = False
+
+
+def _format_exception_lazily(
+    exc_type: Type[BaseException],
+    exc_val: BaseException | None,
+    exc_tb: TracebackType | None,
+) -> Iterator[str]:
+    """traceback.format_exception(), but only does the work if it's iterated.
+
+    Formatting is slow, and most failures past the first few don't show it.
+    """
+    yield from traceback.format_exception(exc_type, exc_val, exc_tb)
+
 
 # This class has grown into much more than just a context manager.
 # it's really the interface into the system.
@@ -43,7 +56,7 @@ class CheckContextManager:
                 self.msg = None
                 return None
             else:
-                fmt_tb = traceback.format_exception(exc_type, exc_val, exc_tb)
+                fmt_tb = _format_exception_lazily(exc_type, exc_val, exc_tb)
                 failure = _describe_exception(exc_val)
                 if self.msg is not None:
                     failure = f"{failure}, {self.msg}"
@@ -54,7 +67,10 @@ class CheckContextManager:
         return None
 
     def __call__(self, msg: object = None) -> "CheckContextManager":
-        configured = copy.copy(self)
+        # Same result as copy.copy(self), but several times faster.
+        cls = type(self)
+        configured = cls.__new__(cls)
+        configured.__dict__ = self.__dict__.copy()
         configured.msg = msg
         return configured
 
