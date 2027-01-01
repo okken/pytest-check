@@ -44,6 +44,22 @@ jobs:
       - name: Run Tox quality checks
         run: tox -p -m static-analysis
  
+  speed:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the speed check needs the latest release's tag and source
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install Tox and any other packages
+        run: pip install tox tox-uv
+      - name: Compare speed with the latest release
+        run: tox -e speed
+
   pytest-7-earliest:
     runs-on: ubuntu-latest
 

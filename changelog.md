@@ -47,6 +47,16 @@ TEMPLATE_END
 
 -->
 
+## [Unreleased]
+
+### Changed
+
+- Faster checks, for tests that run a lot of them:
+  - Failures inside `with check:` only build a traceback if the report will show
+    it. By default that's only the first failure in each test.
+  - `with check("message"):` no longer does a slow copy each time.
+  - `check.any_failures()` is faster in tests that don't start threads.
+
 ## [3.2.1] - 30-Dec-2026
 
 ### Migration Notes

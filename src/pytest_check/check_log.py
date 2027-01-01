@@ -141,6 +141,9 @@ class _CheckState:
         )
 
     def _snapshot_children(self) -> list[_CheckState]:
+        # Most tests have no helper threads, so don't pay for the lock.
+        if not self._children:
+            return []
         with self._children_lock:
             return [c for c in self._children if not c.reports_itself]
 
@@ -205,8 +208,10 @@ _local = threading.local()
 
 
 def _current_state() -> _CheckState:
-    state: _CheckState | None = getattr(_local, "state", None)
-    if state is None:
+    # Runs on every failure. try is faster than getattr() with a default.
+    try:
+        state: _CheckState = _local.state
+    except AttributeError:
         state = _local.state = _CheckState()
     return state
 
@@ -287,7 +292,8 @@ def clear_failures() -> None:
 
 
 def any_failures() -> bool:
-    return get_num_failures() > 0
+    state = _current_state()
+    return state.num_failures > 0 or state.all_num_failures() > 0
 
 
 def get_failures() -> list[str]:
